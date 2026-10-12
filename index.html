@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Check</title>
+
+<style>
+
+body{
+    margin:0;
+    background:#f5f5f5;
+    font-family:Arial,sans-serif;
+}
+
+.header{
+    background:white;
+    padding:20px;
+    font-size:32px;
+    font-weight:bold;
+    border-bottom:1px solid #ddd;
+}
+
+.page{
+    max-width:900px;
+    margin:auto;
+    padding:20px;
+}
+
+.big-button{
+    width:100%;
+    padding:18px;
+    border:2px solid #888;
+    background:white;
+    border-radius:10px;
+    font-size:22px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.info{
+    text-align:center;
+    margin:25px 0;
+    font-size:20px;
+}
+
+.location{
+    color:#2F8F3A;
+    font-weight:bold;
+    font-size:28px;
+}
+
+input{
+    width:100%;
+    border:none;
+    border-bottom:3px solid #2F8F3A;
+    background:none;
+    padding:12px 0;
+    font-size:24px;
+}
+
+input:focus{
+    outline:none;
+}
+
+.confirm,
+.finish{
+    width:100%;
+    padding:18px;
+    margin-top:20px;
+    border:none;
+    border-radius:10px;
+    background:#2F8F3A;
+    color:white;
+    font-size:22px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.confirm:hover,
+.finish:hover{
+    background:#267631;
+}
+
+.secondary{
+    width:100%;
+    padding:18px;
+    margin-top:15px;
+    border-radius:10px;
+    background:white;
+    color:#2F8F3A;
+    border:2px solid #2F8F3A;
+    font-size:20px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.secondary:hover{
+    background:#f4faf4;
+}
+
+.results{
+    margin-top:25px;
+    background:white;
+    border-radius:10px;
+    padding:15px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#fafafa;
+    border-bottom:2px solid #ddd;
+    text-align:left;
+    padding:10px;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+.stats{
+    margin-top:15px;
+    font-size:18px;
+    font-weight:bold;
+}
+
+.action-btn{
+    border:none;
+    padding:8px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    margin-right:5px;
+}
+
+.edit-btn{
+    background:#2196f3;
+    color:white;
+}
+
+.remove-btn{
+    background:#d71920;
+    color:white;
+}
+
+</style>
+</head>
+<body>
+
+<div class="header">
+    Stock Check
+</div>
+
+<div class="page">
+
+<button
+id="modeButton"
+class="big-button"
+onclick="newLocation()">
+    SCAN LOCATION
+</button>
+
+<div class="info">
+
+    Current Location
+
+    <br><br>
+
+    <span
+        id="location"
+        class="location">
+        Not Set
+    </span>
+
+    <br><br>
+
+    Total Units Scanned:
+    <span id="totalCount">0</span>
+
+</div>
+
+<input
+    id="scanInput"
+    placeholder="Scan Location"
+    autofocus
+>
+
+<button
+    class="confirm"
+    onclick="confirmScan()">
+    CONFIRM
+</button>
+
+<div class="results">
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>Qty</th>
+                <th>Catalogue</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="tableBody">
+        </tbody>
+
+    </table>
+
+    <div class="stats">
+        Unique Items:
+        <span id="uniqueItems">0</span>
+    </div>
+
+</div>
+
+<button
+    class="secondary"
+    onclick="newLocation()">
+    NEXT LOCATION
+</button>
+
+<button
+    class="finish"
+    onclick="exportCSV()">
+    FINISH & EXPORT CSV
+</button>
+
+<button
+    class="secondary"
+    onclick="clearAllData()">
+    CLEAR ALL DATA
+</button>
+
+</div>
+
+<script>
+
+let stockData =
+    JSON.parse(
+        localStorage.getItem("stockData")
+    ) || {};
+
+let currentLocation =
+    localStorage.getItem("currentLocation")
+    || null;
+
+let mode = "location";
+
+function saveData(){
+
+    localStorage.setItem(
+        "stockData",
+        JSON.stringify(stockData)
+    );
+
+    if(currentLocation){
+
+        localStorage.setItem(
+            "currentLocation",
+            currentLocation
+        );
+
+    }
+
+}
+
+function normaliseCatalogue(value){
+
+    value = value
+        .replace(/\//g, "")
+        .replace(/\s/g, "")
+        .replace(/^0+/, "");
+
+    if(value.length === 7){
+
+        return value.substring(0,3)
+            + "/"
+            + value.substring(3);
+
+    }
+
+    return value;
+
+}
+
+function newLocation(){
+
+    mode = "location";
+
+    document.getElementById("modeButton")
+        .textContent = "SCAN LOCATION";
+
+    document.getElementById("scanInput")
+        .value = "";
+
+    document.getElementById("scanInput")
+        .placeholder = "Scan Location";
+
+    document.getElementById("scanInput")
+        .focus();
+
+}
+
+function confirmScan(){
+
+    const input =
+        document.getElementById("scanInput");
+
+    const value =
+        input.value.trim();
+
+    if(!value){
+        return;
+    }
+
+    if(mode === "location"){
+
+        currentLocation = value;
+
+        if(!stockData[currentLocation]){
+            stockData[currentLocation] = {};
+        }
+
+        document.getElementById("location")
+            .textContent = currentLocation;
+
+        document.getElementById("modeButton")
+            .textContent = "SCAN ITEM";
+
+        mode = "item";
+
+        input.placeholder =
+            "Scan Catalogue Number";
+
+        saveData();
+
+    }else{
+
+        const catalogue =
+            normaliseCatalogue(value);
+
+        if(
+            !stockData[currentLocation][catalogue]
+        ){
+
+            stockData[currentLocation][catalogue] = 1;
+
+        }else{
+
+            stockData[currentLocation][catalogue]++;
+
+        }
+
+        saveData();
+        updateTable();
+
+    }
+
+    input.value = "";
+    input.focus();
+
+}
+
+function updateTable(){
+
+    if(!currentLocation){
+        return;
+    }
+
+    const body =
+        document.getElementById("tableBody");
+
+    body.innerHTML = "";
+
+    let total = 0;
+
+    const items =
+        Object.keys(
+            stockData[currentLocation] || {}
+        )
+        .sort((a,b)=>{
+
+            const first =
+                Number(a.replace("/",""));
+
+            const second =
+                Number(b.replace("/",""));
+
+            return first - second;
+
+        });
+
+    items.forEach(catNo => {
+
+        const qty =
+            stockData[currentLocation][catNo];
+
+        total += qty;
+
+        body.innerHTML += `
+        <tr>
+            <td>${qty}</td>
+            <td>${catNo}</td>
+            <td>
+                <button
+                    class="action-btn edit-btn"
+                    onclick="editItem('${catNo}')">
+                    Edit
+                </button>
+
+                <button
+                    class="action-btn remove-btn"
+                    onclick="removeItem('${catNo}')">
+                    Remove
+                </button>
+            </td>
+        </tr>
+        `;
+
+    });
+
+    document.getElementById("totalCount")
+        .textContent = total;
+
+    document.getElementById("uniqueItems")
+        .textContent = items.length;
+
+}
+
+function editItem(catNo){
+
+    const currentQty =
+        stockData[currentLocation][catNo];
+
+    const newQty =
+        prompt(
+            "Enter new quantity",
+            currentQty
+        );
+
+    if(newQty === null){
+        return;
+    }
+
+    const qty =
+        parseInt(newQty);
+
+    if(isNaN(qty)){
+        return;
+    }
+
+    if(qty <= 0){
+
+        delete stockData[currentLocation][catNo];
+
+    }else{
+
+        stockData[currentLocation][catNo] = qty;
+
+    }
+
+    saveData();
+    updateTable();
+
+}
+
+function removeItem(catNo){
+
+    if(!confirm(
+        "Remove " + catNo + "?"
+    )){
+        return;
+    }
+
+    delete stockData[currentLocation][catNo];
+
+    saveData();
+    updateTable();
+
+}
+
+function exportCSV(){
+
+    let csv =
+        "Location,Catalogue,Quantity\n";
+
+    Object.keys(stockData)
+    .forEach(location=>{
+
+        Object.keys(stockData[location])
+        .forEach(catNo=>{
+
+            csv +=
+                location + "," +
+                catNo + "," +
+                stockData[location][catNo] +
+                "\n";
+
+        });
+
+    });
+
+    const blob =
+        new Blob([csv],{
+            type:"text/csv"
+        });
+
+    const link =
+        document.createElement("a");
+
+    link.href =
+        URL.createObjectURL(blob);
+
+    link.download =
+        "stock-check.csv";
+
+    link.click();
+
+}
+
+function clearAllData(){
+
+    if(
+        !confirm(
+            "Delete all stock check data?"
+        )
+    ){
+        return;
+    }
+
+    localStorage.removeItem("stockData");
+    localStorage.removeItem("currentLocation");
+
+    stockData = {};
+    currentLocation = null;
+
+    document.getElementById("location")
+        .textContent = "Not Set";
+
+    document.getElementById("tableBody")
+        .innerHTML = "";
+
+    document.getElementById("totalCount")
+        .textContent = "0";
+
+    document.getElementById("uniqueItems")
+        .textContent = "0";
+
+    newLocation();
+
+}
+
+document
+.getElementById("scanInput")
+.addEventListener("keydown", function(e){
+
+    if(e.key === "Enter"){
+        confirmScan();
+    }
+
+});
+
+if(currentLocation){
+
+    document.getElementById("location")
+        .textContent =
+        currentLocation;
+
+    document.getElementById("modeButton")
+        .textContent =
+        "SCAN ITEM";
+
+    mode = "item";
+
+    document.getElementById("scanInput")
+        .placeholder =
+        "Scan Catalogue Number";
+
+    updateTable();
+
+}else{
+
+    newLocation();
+
+}
+
+</script>
+
+</body>
+</html>
