@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Stock Check</title>
@@ -156,6 +156,7 @@ td{
 </div>
 
 <div class="page">
+<div id="scanView">
 
 <button
 id="modeButton"
@@ -186,6 +187,8 @@ onclick="newLocation()">
 <input
     id="scanInput"
     placeholder="Scan Location"
+    inputmode="none"
+    autocomplete="off"
     autofocus
 >
 
@@ -194,6 +197,7 @@ onclick="newLocation()">
     onclick="confirmScan()">
     CONFIRM
 </button>
+<button id="keyboardButton" class="secondary" type="button" onclick="toggleKeyboard()">SHOW KEYBOARD</button>
 
 <div class="results">
 
@@ -227,8 +231,8 @@ onclick="newLocation()">
 
 <button
     class="finish"
-    onclick="exportCSV()">
-    FINISH & EXPORT CSV
+    onclick="openReview()">
+    REVIEW STOCK COUNT
 </button>
 
 <button
@@ -237,6 +241,16 @@ onclick="newLocation()">
     CLEAR ALL DATA
 </button>
 
+</div>
+<section id="reviewView" style="display:none">
+<div id="reviewProgress" class="stats" aria-live="polite"></div>
+<div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
+<div class="results"><table><thead><tr><th>Catalogue</th><th>Qty</th><th>Actions</th></tr></thead><tbody id="reviewBody"></tbody></table><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
+<button class="confirm" type="button" onclick="setReviewStatus('checked')">MARK AS CHECKED</button>
+<button class="secondary" type="button" onclick="setReviewStatus('discrepancy')">FLAG DISCREPANCY</button>
+<div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">PREVIOUS</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">NEXT</button></div>
+<button class="secondary" type="button" onclick="closeReview()">RETURN TO SCANNING</button>
+</section>
 </div>
 
 <script>
@@ -357,13 +371,15 @@ function confirmScan(){
 
         }
 
+        resetReview(currentLocation);
         saveData();
         updateTable();
 
     }
 
     input.value = "";
-    input.focus();
+    if(manualKeyboard) setKeyboard(false);
+    else input.focus();
 
 }
 
@@ -485,45 +501,45 @@ function removeItem(catNo){
 
 }
 
-function exportCSV(){
-
-    let csv =
-        "Location,Catalogue,Quantity\n";
-
-    Object.keys(stockData)
-    .forEach(location=>{
-
-        Object.keys(stockData[location])
-        .forEach(catNo=>{
-
-            csv +=
-                location + "," +
-                catNo + "," +
-                stockData[location][catNo] +
-                "\n";
-
-        });
-
-    });
-
-    const blob =
-        new Blob([csv],{
-            type:"text/csv"
-        });
-
-    const link =
-        document.createElement("a");
-
-    link.href =
-        URL.createObjectURL(blob);
-
-    link.download =
-        "stock-check.csv";
-
-    link.click();
-
+let reviewStatus = JSON.parse(localStorage.getItem("stockReviewStatus") || "{}");
+let reviewIndex = 0;
+let manualKeyboard = false;
+function setKeyboard(manual){
+    manualKeyboard=manual;
+    const input=document.getElementById("scanInput");
+    input.setAttribute("inputmode",manual?"text":"none");
+    document.getElementById("keyboardButton").textContent=manual?"HIDE KEYBOARD":"SHOW KEYBOARD";
+    if(manual){input.blur();input.focus();}else{input.blur();input.focus();}
 }
-
+function toggleKeyboard(){setKeyboard(!manualKeyboard);}
+function orderedLocations(){return Object.keys(stockData).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));}
+function orderedItems(loc){return Object.keys(stockData[loc]||{}).sort((a,b)=>{
+ const x=a.replace(/\D/g,""),y=b.replace(/\D/g,"");return x.length-y.length||x.localeCompare(y)||a.localeCompare(b);
+});}
+function saveReview(){localStorage.setItem("stockReviewStatus",JSON.stringify(reviewStatus));}
+function resetReview(loc){delete reviewStatus[loc];saveReview();}
+function openReview(){document.getElementById("scanView").style.display="none";document.getElementById("reviewView").style.display="block";
+ const saved=localStorage.getItem("stockReviewLocation");reviewIndex=Math.max(0,orderedLocations().indexOf(saved));renderReview();}
+function closeReview(){document.getElementById("reviewView").style.display="none";document.getElementById("scanView").style.display="block";document.getElementById("scanInput").focus();}
+function renderReview(){const locs=orderedLocations(),loc=locs[reviewIndex],body=document.getElementById("reviewBody");body.replaceChildren();
+ const checked=locs.filter(x=>reviewStatus[x]==="checked").length,discrepancies=locs.filter(x=>reviewStatus[x]==="discrepancy").length;
+ document.getElementById("reviewProgress").textContent=`Checked: ${checked}/${locs.length} | Discrepancies: ${discrepancies} | Not checked: ${locs.length-checked-discrepancies}`;
+ document.getElementById("reviewPosition").textContent=loc?`Location ${reviewIndex+1} of ${locs.length}`:"No locations scanned";
+ document.getElementById("reviewLocation").textContent=loc||"No locations";
+ document.getElementById("reviewStatus").textContent=loc?(reviewStatus[loc]||"Not Checked"):"";
+ let total=0;
+ if(loc){for(const cat of orderedItems(loc)){const qty=stockData[loc][cat];total+=Number(qty)||0;
+ const row=document.createElement("tr"),c=document.createElement("td"),q=document.createElement("td"),a=document.createElement("td");c.textContent=cat;q.textContent=qty;
+ const edit=document.createElement("button");edit.textContent="Edit";edit.className="action-btn edit-btn";edit.onclick=()=>{const raw=prompt("Enter new quantity",qty);if(raw===null)return;if(!/^\d+$/.test(raw.trim())||!Number.isSafeInteger(Number(raw))){alert("Enter a valid whole number");return;}const n=Number(raw);if(n===0)delete stockData[loc][cat];else stockData[loc][cat]=n;resetReview(loc);saveData();updateTable();renderReview();};
+ const remove=document.createElement("button");remove.textContent="Remove";remove.className="action-btn remove-btn";remove.onclick=()=>{if(!confirm("Remove "+cat+"?"))return;delete stockData[loc][cat];resetReview(loc);saveData();updateTable();renderReview();};
+ a.append(edit,remove);row.append(c,q,a);body.append(row);}}
+ document.getElementById("reviewTotal").textContent=total;
+ document.getElementById("previousReview").disabled=reviewIndex===0;
+ document.getElementById("nextReview").disabled=reviewIndex>=locs.length-1;
+ if(loc)localStorage.setItem("stockReviewLocation",loc);
+}
+function moveReview(d){reviewIndex=Math.max(0,Math.min(orderedLocations().length-1,reviewIndex+d));renderReview();}
+function setReviewStatus(status){const loc=orderedLocations()[reviewIndex];if(!loc)return;reviewStatus[loc]=status;saveReview();renderReview();}
 function clearAllData(){
 
     if(
@@ -536,6 +552,9 @@ function clearAllData(){
 
     localStorage.removeItem("stockData");
     localStorage.removeItem("currentLocation");
+    localStorage.removeItem("stockReviewStatus");
+    localStorage.removeItem("stockReviewLocation");
+    reviewStatus={};
 
     stockData = {};
     currentLocation = null;
