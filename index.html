@@ -197,8 +197,13 @@ onclick="newLocation()">
     onclick="confirmScan()">
     CONFIRM
 </button>
-<button id="keyboardButton" class="secondary" type="button" onclick="toggleKeyboard()">SHOW KEYBOARD</button>
-<p id="keyboardHint" style="display:none;color:#555;font-size:16px">Manual entry enabled. If the keyboard does not appear, tap the catalogue number field above.</p>
+<button id="manualButton" class="secondary" type="button" onclick="openManualEntry()">MANUAL ENTRY</button>
+<div id="manualPanel" class="results" style="display:none">
+  <label for="manualInput" style="display:block;font-weight:bold;margin-bottom:8px">Type catalogue number or location</label>
+  <input id="manualInput" type="text" inputmode="text" autocomplete="off" placeholder="Tap here to type" aria-label="Manual catalogue or location entry">
+  <button class="confirm" type="button" onclick="submitManualEntry()">ADD MANUAL ENTRY</button>
+  <button class="secondary" type="button" onclick="closeManualEntry()">CANCEL</button>
+</div>
 
 <div class="results">
 
@@ -305,6 +310,7 @@ function normaliseCatalogue(value){
 }
 
 function newLocation(){
+    if(document.getElementById("manualPanel").style.display!=="none")closeManualEntry();
 
     mode = "location";
 
@@ -379,8 +385,7 @@ function confirmScan(){
     }
 
     input.value = "";
-    if(manualKeyboard) setKeyboard(false);
-    else input.focus();
+    input.focus();
 
 }
 
@@ -504,17 +509,28 @@ function removeItem(catNo){
 
 let reviewStatus = JSON.parse(localStorage.getItem("stockReviewStatus") || "{}");
 let reviewIndex = 0;
-let manualKeyboard = false;
-function setKeyboard(manual){
-    manualKeyboard=manual;
-    const input=document.getElementById("scanInput");
-    input.setAttribute("inputmode",manual?"text":"none");
-    document.getElementById("keyboardButton").textContent=manual?"HIDE KEYBOARD":"SHOW KEYBOARD";
-    document.getElementById("keyboardHint").style.display=manual?"block":"none";
-    input.blur();
-    input.focus();
+function openManualEntry(){
+    document.getElementById("manualPanel").style.display="block";
+    document.getElementById("manualButton").style.display="none";
+    document.getElementById("scanInput").blur();
+    // The separate input has a normal keyboard mode; tapping it opens the keyboard on iOS.
+    document.getElementById("manualInput").focus();
 }
-function toggleKeyboard(){setKeyboard(!manualKeyboard);}
+function closeManualEntry(){
+    const manual=document.getElementById("manualInput");
+    manual.blur();manual.value="";
+    document.getElementById("manualPanel").style.display="none";
+    document.getElementById("manualButton").style.display="block";
+    document.getElementById("scanInput").focus();
+}
+function submitManualEntry(){
+    const manual=document.getElementById("manualInput");
+    const value=manual.value.trim();
+    if(!value){manual.focus();return;}
+    document.getElementById("scanInput").value=value;
+    confirmScan();
+    closeManualEntry();
+}
 function orderedLocations(){return Object.keys(stockData).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));}
 function orderedItems(loc){return Object.keys(stockData[loc]||{}).sort((a,b)=>{
  const x=a.replace(/\D/g,""),y=b.replace(/\D/g,"");return x.length-y.length||x.localeCompare(y)||a.localeCompare(b);
@@ -578,6 +594,9 @@ function clearAllData(){
 
 }
 
+document.getElementById("manualInput").addEventListener("keydown",function(e){
+ if(e.key==="Enter"){e.preventDefault();submitManualEntry();}
+});
 document
 .getElementById("scanInput")
 .addEventListener("keydown", function(e){
