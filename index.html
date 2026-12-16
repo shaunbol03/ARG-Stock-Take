@@ -198,6 +198,7 @@ onclick="newLocation()">
     CONFIRM
 </button>
 <button id="keyboardButton" class="secondary" type="button" onclick="toggleKeyboard()">SHOW KEYBOARD</button>
+<p id="keyboardHint" style="display:none;color:#555;font-size:16px">Manual entry enabled. If the keyboard does not appear, tap the catalogue number field above.</p>
 
 <div class="results">
 
@@ -509,7 +510,9 @@ function setKeyboard(manual){
     const input=document.getElementById("scanInput");
     input.setAttribute("inputmode",manual?"text":"none");
     document.getElementById("keyboardButton").textContent=manual?"HIDE KEYBOARD":"SHOW KEYBOARD";
-    if(manual){input.blur();input.focus();}else{input.blur();input.focus();}
+    document.getElementById("keyboardHint").style.display=manual?"block":"none";
+    input.blur();
+    input.focus();
 }
 function toggleKeyboard(){setKeyboard(!manualKeyboard);}
 function orderedLocations(){return Object.keys(stockData).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));}
