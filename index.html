@@ -3,21 +3,22 @@
 <head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stock Check</title>
+<title>Stock Count</title>
 
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap");
 
 body{
     margin:0;
     background:#f5f5f5;
-    font-family:Arial,sans-serif;
+    font-family:"Barlow",Arial,sans-serif;
 }
 
 .header{
     background:white;
     padding:20px;
     font-size:32px;
-    font-weight:bold;
+    font-weight:600;
     border-bottom:1px solid #ddd;
 }
 
@@ -34,7 +35,7 @@ body{
     background:white;
     border-radius:10px;
     font-size:22px;
-    font-weight:bold;
+    font-weight:700;
     cursor:pointer;
 }
 
@@ -46,7 +47,7 @@ body{
 
 .location{
     color:#2F8F3A;
-    font-weight:bold;
+    font-weight:600;
     font-size:28px;
 }
 
@@ -73,7 +74,7 @@ input:focus{
     background:#2F8F3A;
     color:white;
     font-size:22px;
-    font-weight:bold;
+    font-weight:700;
     cursor:pointer;
 }
 
@@ -91,7 +92,7 @@ input:focus{
     color:#2F8F3A;
     border:2px solid #2F8F3A;
     font-size:20px;
-    font-weight:bold;
+    font-weight:700;
     cursor:pointer;
 }
 
@@ -126,7 +127,7 @@ td{
 .stats{
     margin-top:15px;
     font-size:18px;
-    font-weight:bold;
+    font-weight:600;
 }
 
 .action-btn{
@@ -147,12 +148,13 @@ td{
     color:white;
 }
 
+button { font-family: inherit; font-weight: 700; }
 </style>
 </head>
 <body>
 
 <div class="header">
-    Stock Check
+    Stock Count
 </div>
 
 <div class="page">
@@ -162,7 +164,7 @@ td{
 id="modeButton"
 class="big-button"
 onclick="newLocation()">
-    SCAN LOCATION
+    Scan location
 </button>
 
 <div class="info">
@@ -195,14 +197,14 @@ onclick="newLocation()">
 <button
     class="confirm"
     onclick="confirmScan()">
-    CONFIRM
+    Confirm
 </button>
-<button id="manualButton" class="secondary" type="button" onclick="openManualEntry()">MANUAL ENTRY</button>
+<button id="manualButton" class="secondary" type="button" onclick="openManualEntry()">Manual entry</button>
 <div id="manualPanel" class="results" style="display:none">
-  <label for="manualInput" style="display:block;font-weight:bold;margin-bottom:8px">Type catalogue number or location</label>
+  <label for="manualInput" style="display:block;font-weight:600;margin-bottom:8px">Type catalogue number or location</label>
   <input id="manualInput" type="text" inputmode="text" autocomplete="off" placeholder="Tap here to type" aria-label="Manual catalogue or location entry">
-  <button class="confirm" type="button" onclick="submitManualEntry()">ADD MANUAL ENTRY</button>
-  <button class="secondary" type="button" onclick="closeManualEntry()">CANCEL</button>
+  <button class="confirm" type="button" onclick="submitManualEntry()">Add manual entry</button>
+  <button class="secondary" type="button" onclick="closeManualEntry()">Cancel</button>
 </div>
 
 <div class="results">
@@ -232,19 +234,19 @@ onclick="newLocation()">
 <button
     class="secondary"
     onclick="newLocation()">
-    NEXT LOCATION
+    Next location
 </button>
 
 <button
     class="finish"
     onclick="openReview()">
-    REVIEW STOCK COUNT
+    Review stock count
 </button>
 
 <button
     class="secondary"
     onclick="clearAllData()">
-    CLEAR ALL DATA
+    Clear all data
 </button>
 
 </div>
@@ -252,10 +254,10 @@ onclick="newLocation()">
 <div id="reviewProgress" class="stats" aria-live="polite"></div>
 <div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
 <div class="results"><table><thead><tr><th>Catalogue</th><th>Qty</th><th>Actions</th></tr></thead><tbody id="reviewBody"></tbody></table><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
-<button class="confirm" type="button" onclick="setReviewStatus('checked')">MARK AS CHECKED</button>
-<button class="secondary" type="button" onclick="setReviewStatus('discrepancy')">FLAG DISCREPANCY</button>
-<div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">PREVIOUS</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">NEXT</button></div>
-<button class="secondary" type="button" onclick="closeReview()">RETURN TO SCANNING</button>
+<button class="confirm" type="button" onclick="setReviewStatus('checked')">Mark as checked</button>
+<button class="secondary" type="button" onclick="setReviewStatus('discrepancy')">Flag discrepancy</button>
+<div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">Previous</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">Next</button></div>
+<button class="secondary" type="button" onclick="closeReview()">Return to scanning</button>
 </section>
 </div>
 
@@ -310,12 +312,13 @@ function normaliseCatalogue(value){
 }
 
 function newLocation(){
+    clearTimeout(autoScanTimer);
     if(document.getElementById("manualPanel").style.display!=="none")closeManualEntry();
 
     mode = "location";
 
     document.getElementById("modeButton")
-        .textContent = "SCAN LOCATION";
+        .textContent = "Scan location";
 
     document.getElementById("scanInput")
         .value = "";
@@ -329,6 +332,7 @@ function newLocation(){
 }
 
 function confirmScan(){
+    clearTimeout(autoScanTimer);
 
     const input =
         document.getElementById("scanInput");
@@ -352,7 +356,7 @@ function confirmScan(){
             .textContent = currentLocation;
 
         document.getElementById("modeButton")
-            .textContent = "SCAN ITEM";
+            .textContent = "Scan item";
 
         mode = "item";
 
@@ -594,6 +598,21 @@ function clearAllData(){
 
 }
 
+// Automatically accept a complete, correctly formatted catalogue number.
+// A short pause avoids accepting the first seven digits of a longer barcode.
+let autoScanTimer = null;
+const scanField = document.getElementById("scanInput");
+scanField.addEventListener("input", function(){
+    clearTimeout(autoScanTimer);
+    if(mode !== "item" || !currentLocation) return;
+    const scanned = scanField.value.trim();
+    if(!/^(?:[0-9]{7}|[0-9]{3}\/[0-9]{4})$/.test(scanned)) return;
+    autoScanTimer = setTimeout(function(){
+        if(mode === "item" && scanField.value.trim() === scanned){
+            confirmScan();
+        }
+    }, 300);
+});
 document.getElementById("manualInput").addEventListener("keydown",function(e){
  if(e.key==="Enter"){e.preventDefault();submitManualEntry();}
 });
@@ -615,7 +634,7 @@ if(currentLocation){
 
     document.getElementById("modeButton")
         .textContent =
-        "SCAN ITEM";
+        "Scan item";
 
     mode = "item";
 
