@@ -35,7 +35,7 @@ body{
     background:white;
     border-radius:10px;
     font-size:22px;
-    font-weight:700;
+    font-weight:600;
     cursor:pointer;
 }
 
@@ -74,7 +74,7 @@ input:focus{
     background:#2F8F3A;
     color:white;
     font-size:22px;
-    font-weight:700;
+    font-weight:600;
     cursor:pointer;
 }
 
@@ -92,7 +92,7 @@ input:focus{
     color:#2F8F3A;
     border:2px solid #2F8F3A;
     font-size:20px;
-    font-weight:700;
+    font-weight:600;
     cursor:pointer;
 }
 
@@ -148,7 +148,15 @@ td{
     color:white;
 }
 
-button { font-family: inherit; font-weight: 700; }
+button {font-family:inherit;font-weight:700;}
+.review-item{padding:14px 0;border-bottom:1px solid #ddd;}
+.review-item:last-child{border-bottom:0;}
+.review-item-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600;margin-bottom:9px;}
+.review-choices{display:flex;flex-wrap:wrap;gap:8px;}
+.review-choices button{padding:10px 12px;border:2px solid #888;border-radius:8px;background:white;color:#222;cursor:pointer;}
+.review-choices button[aria-pressed="true"]{background:#2F8F3A;color:white;border-color:#2F8F3A;}
+.review-detail{margin:9px 0;color:#333;}
+.review-item .action-btn{margin-top:8px;}
 </style>
 </head>
 <body>
@@ -253,9 +261,7 @@ onclick="newLocation()">
 <section id="reviewView" style="display:none">
 <div id="reviewProgress" class="stats" aria-live="polite"></div>
 <div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
-<div class="results"><table><thead><tr><th>Catalogue</th><th>Qty</th><th>Actions</th></tr></thead><tbody id="reviewBody"></tbody></table><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
-<button class="confirm" type="button" onclick="setReviewStatus('checked')">Mark as checked</button>
-<button class="secondary" type="button" onclick="setReviewStatus('discrepancy')">Flag discrepancy</button>
+<div class="results"><div id="reviewBody"></div><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
 <div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">Previous</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">Next</button></div>
 <button class="secondary" type="button" onclick="closeReview()">Return to scanning</button>
 </section>
@@ -382,7 +388,7 @@ function confirmScan(){
 
         }
 
-        resetReview(currentLocation);
+        resetReview(currentLocation,catalogue);
         saveData();
         updateTable();
 
@@ -540,29 +546,64 @@ function orderedItems(loc){return Object.keys(stockData[loc]||{}).sort((a,b)=>{
  const x=a.replace(/\D/g,""),y=b.replace(/\D/g,"");return x.length-y.length||x.localeCompare(y)||a.localeCompare(b);
 });}
 function saveReview(){localStorage.setItem("stockReviewStatus",JSON.stringify(reviewStatus));}
-function resetReview(loc){delete reviewStatus[loc];saveReview();}
+function resetReview(loc,cat){if(cat && reviewStatus[loc] && typeof reviewStatus[loc]==="object")delete reviewStatus[loc][cat];saveReview();}
 function openReview(){document.getElementById("scanView").style.display="none";document.getElementById("reviewView").style.display="block";
  const saved=localStorage.getItem("stockReviewLocation");reviewIndex=Math.max(0,orderedLocations().indexOf(saved));renderReview();}
 function closeReview(){document.getElementById("reviewView").style.display="none";document.getElementById("scanView").style.display="block";document.getElementById("scanInput").focus();}
-function renderReview(){const locs=orderedLocations(),loc=locs[reviewIndex],body=document.getElementById("reviewBody");body.replaceChildren();
- const checked=locs.filter(x=>reviewStatus[x]==="checked").length,discrepancies=locs.filter(x=>reviewStatus[x]==="discrepancy").length;
- document.getElementById("reviewProgress").textContent=`Checked: ${checked}/${locs.length} | Discrepancies: ${discrepancies} | Not checked: ${locs.length-checked-discrepancies}`;
+function renderReview(){
+ const locs=orderedLocations(),loc=locs[reviewIndex],body=document.getElementById("reviewBody");body.replaceChildren();
+ const totals={checked:0,short:0,over:0,pending:0};
+ for(const l of locs)for(const cat of orderedItems(l)){const st=reviewStatus[l]?.[cat]?.status;if(st in totals)totals[st]++;else totals.pending++;}
+ document.getElementById("reviewProgress").textContent=`Checked: ${totals.checked} | Short: ${totals.short} | Over: ${totals.over} | Not reviewed: ${totals.pending}`;
  document.getElementById("reviewPosition").textContent=loc?`Location ${reviewIndex+1} of ${locs.length}`:"No locations scanned";
  document.getElementById("reviewLocation").textContent=loc||"No locations";
- document.getElementById("reviewStatus").textContent=loc?(reviewStatus[loc]||"Not Checked"):"";
+ document.getElementById("reviewStatus").textContent="";
  let total=0;
- if(loc){for(const cat of orderedItems(loc)){const qty=stockData[loc][cat];total+=Number(qty)||0;
- const row=document.createElement("tr"),c=document.createElement("td"),q=document.createElement("td"),a=document.createElement("td");c.textContent=cat;q.textContent=qty;
- const edit=document.createElement("button");edit.textContent="Edit";edit.className="action-btn edit-btn";edit.onclick=()=>{const raw=prompt("Enter new quantity",qty);if(raw===null)return;if(!/^\d+$/.test(raw.trim())||!Number.isSafeInteger(Number(raw))){alert("Enter a valid whole number");return;}const n=Number(raw);if(n===0)delete stockData[loc][cat];else stockData[loc][cat]=n;resetReview(loc);saveData();updateTable();renderReview();};
- const remove=document.createElement("button");remove.textContent="Remove";remove.className="action-btn remove-btn";remove.onclick=()=>{if(!confirm("Remove "+cat+"?"))return;delete stockData[loc][cat];resetReview(loc);saveData();updateTable();renderReview();};
- a.append(edit,remove);row.append(c,q,a);body.append(row);}}
+ if(loc)for(const cat of orderedItems(loc)){
+  const qty=Number(stockData[loc][cat])||0;total+=qty;
+  const record=reviewStatus[loc]?.[cat];
+  const card=document.createElement("div");card.className="review-item";
+  const head=document.createElement("div");head.className="review-item-head";
+  const name=document.createElement("span");name.textContent=cat;
+  const amount=document.createElement("span");amount.textContent=`Scanned: ${qty}`;head.append(name,amount);card.append(head);
+  const choices=document.createElement("div");choices.className="review-choices";
+  for(const status of ["checked","short","over"]){
+   const btn=document.createElement("button");btn.type="button";btn.textContent=status[0].toUpperCase()+status.slice(1);
+   btn.setAttribute("aria-pressed",String(record?.status===status));
+   btn.onclick=()=>markItem(loc,cat,status);choices.append(btn);
+  }
+  card.append(choices);
+  const detail=document.createElement("div");detail.className="review-detail";
+  if(record?.status==="short"||record?.status==="over")detail.textContent=`Expected: ${record.expected} | ${record.status==="short"?"Short":"Over"} by ${record.difference}`;
+  else detail.textContent=record?.status==="checked"?"Quantity checked":"Awaiting review";
+  card.append(detail);
+  const edit=document.createElement("button");edit.className="action-btn edit-btn";edit.textContent="Edit quantity";
+  edit.onclick=()=>{const raw=prompt("Enter new scanned quantity",qty);if(raw===null)return;if(!/^\d+$/.test(raw.trim())||!Number.isSafeInteger(Number(raw))){alert("Enter a valid whole number");return;}const n=Number(raw);if(n===0)delete stockData[loc][cat];else stockData[loc][cat]=n;resetReview(loc,cat);saveData();updateTable();renderReview();};
+  const remove=document.createElement("button");remove.className="action-btn remove-btn";remove.textContent="Remove";
+  remove.onclick=()=>{if(!confirm("Remove "+cat+"?"))return;delete stockData[loc][cat];resetReview(loc,cat);saveData();updateTable();renderReview();};
+  card.append(edit,remove);body.append(card);
+ }
  document.getElementById("reviewTotal").textContent=total;
  document.getElementById("previousReview").disabled=reviewIndex===0;
  document.getElementById("nextReview").disabled=reviewIndex>=locs.length-1;
  if(loc)localStorage.setItem("stockReviewLocation",loc);
 }
+function markItem(loc,cat,status){
+ const scanned=Number(stockData[loc]?.[cat]);if(!Number.isSafeInteger(scanned))return;
+ let expected=scanned,difference=0;
+ if(status!=="checked"){
+  const raw=prompt("Enter expected quantity from printed count sheet",String(reviewStatus[loc]?.[cat]?.expected??scanned));
+  if(raw===null)return;
+  if(!/^\d+$/.test(raw.trim())||!Number.isSafeInteger(Number(raw))){alert("Enter a valid whole number");return;}
+  expected=Number(raw);difference=Math.abs(scanned-expected);
+  if((status==="short"&&scanned>=expected)||(status==="over"&&scanned<=expected)){
+   alert(status==="short"?"For Short, expected quantity must be greater than scanned quantity.":"For Over, expected quantity must be less than scanned quantity.");return;
+  }
+ }
+ if(!reviewStatus[loc]||typeof reviewStatus[loc]!=="object")reviewStatus[loc]={};
+ reviewStatus[loc][cat]={status,expected,difference};saveReview();renderReview();
+}
 function moveReview(d){reviewIndex=Math.max(0,Math.min(orderedLocations().length-1,reviewIndex+d));renderReview();}
-function setReviewStatus(status){const loc=orderedLocations()[reviewIndex];if(!loc)return;reviewStatus[loc]=status;saveReview();renderReview();}
 function clearAllData(){
 
     if(
@@ -598,20 +639,14 @@ function clearAllData(){
 
 }
 
-// Automatically accept a complete, correctly formatted catalogue number.
-// A short pause avoids accepting the first seven digits of a longer barcode.
-let autoScanTimer = null;
-const scanField = document.getElementById("scanInput");
-scanField.addEventListener("input", function(){
-    clearTimeout(autoScanTimer);
-    if(mode !== "item" || !currentLocation) return;
-    const scanned = scanField.value.trim();
-    if(!/^(?:[0-9]{7}|[0-9]{3}\/[0-9]{4})$/.test(scanned)) return;
-    autoScanTimer = setTimeout(function(){
-        if(mode === "item" && scanField.value.trim() === scanned){
-            confirmScan();
-        }
-    }, 300);
+let autoScanTimer=null;
+const scanField=document.getElementById("scanInput");
+scanField.addEventListener("input",function(){
+ clearTimeout(autoScanTimer);
+ if(mode!=="item"||!currentLocation)return;
+ const value=scanField.value.trim();
+ if(!/^(?:[0-9]{7}|[0-9]{3}\/[0-9]{4})$/.test(value))return;
+ autoScanTimer=setTimeout(()=>{if(mode==="item"&&scanField.value.trim()===value)confirmScan();},300);
 });
 document.getElementById("manualInput").addEventListener("keydown",function(e){
  if(e.key==="Enter"){e.preventDefault();submitManualEntry();}
