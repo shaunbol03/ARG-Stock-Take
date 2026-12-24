@@ -317,6 +317,10 @@ function normaliseCatalogue(value){
 
 }
 
+function normaliseLocation(raw){
+    const value=String(raw).trim().toUpperCase();
+    return /^[A-Z0-9]{4}$/.test(value)?value:null;
+}
 function newLocation(){
     clearTimeout(autoScanTimer);
     if(document.getElementById("manualPanel").style.display!=="none")closeManualEntry();
@@ -351,8 +355,13 @@ function confirmScan(){
     }
 
     if(mode === "location"){
-
-        currentLocation = value;
+        const location=normaliseLocation(value);
+        if(!location){
+            alert("Invalid location. Enter exactly four letters or numbers (e.g. 95AA, CPAA or Z00B).");
+            input.focus();
+            return false;
+        }
+        currentLocation = location;
 
         if(!stockData[currentLocation]){
             stockData[currentLocation] = {};
@@ -396,7 +405,7 @@ function confirmScan(){
 
     input.value = "";
     input.focus();
-
+    return true;
 }
 
 function updateTable(){
@@ -538,8 +547,7 @@ function submitManualEntry(){
     const value=manual.value.trim();
     if(!value){manual.focus();return;}
     document.getElementById("scanInput").value=value;
-    confirmScan();
-    closeManualEntry();
+    if(confirmScan())closeManualEntry();
 }
 function orderedLocations(){return Object.keys(stockData).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));}
 function orderedItems(loc){return Object.keys(stockData[loc]||{}).sort((a,b)=>{
@@ -642,11 +650,18 @@ function clearAllData(){
 let autoScanTimer=null;
 const scanField=document.getElementById("scanInput");
 scanField.addEventListener("input",function(){
+ if(mode==="location"){
+   scanField.value=scanField.value.toUpperCase();
+   return;
+ }
  clearTimeout(autoScanTimer);
  if(mode!=="item"||!currentLocation)return;
  const value=scanField.value.trim();
  if(!/^(?:[0-9]{7}|[0-9]{3}\/[0-9]{4})$/.test(value))return;
  autoScanTimer=setTimeout(()=>{if(mode==="item"&&scanField.value.trim()===value)confirmScan();},300);
+});
+document.getElementById("manualInput").addEventListener("input",function(e){
+ if(mode==="location")e.target.value=e.target.value.toUpperCase();
 });
 document.getElementById("manualInput").addEventListener("keydown",function(e){
  if(e.key==="Enter"){e.preventDefault();submitManualEntry();}
