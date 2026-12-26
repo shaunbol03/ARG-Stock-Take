@@ -650,8 +650,14 @@ function clearAllData(){
 let autoScanTimer=null;
 const scanField=document.getElementById("scanInput");
 scanField.addEventListener("input",function(){
+ clearTimeout(autoScanTimer);
  if(mode==="location"){
    scanField.value=scanField.value.toUpperCase();
+   const value=scanField.value.trim();
+   if(!/^[A-Z0-9]{4}$/.test(value))return;
+   autoScanTimer=setTimeout(()=>{
+     if(mode==="location" && scanField.value.trim()===value)confirmScan();
+   },300);
    return;
  }
  clearTimeout(autoScanTimer);
