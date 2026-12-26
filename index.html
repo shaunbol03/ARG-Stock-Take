@@ -299,22 +299,12 @@ function saveData(){
 }
 
 function normaliseCatalogue(value){
-
-    value = value
-        .replace(/\//g, "")
-        .replace(/\s/g, "")
-        .replace(/^0+/, "");
-
-    if(value.length === 7){
-
-        return value.substring(0,3)
-            + "/"
-            + value.substring(3);
-
-    }
-
-    return value;
-
+    const raw=String(value).trim().replace(/\s/g,"");
+    if(!/^(?:[0-9]+|[0-9]{3}\/[0-9]{4})$/.test(raw))return null;
+    let digits=raw.replace("/","");
+    if(digits.length>7)digits=digits.replace(/^0+/,"");
+    if(!/^[0-9]{7}$/.test(digits))return null;
+    return digits.slice(0,3)+"/"+digits.slice(3);
 }
 
 function normaliseLocation(raw){
@@ -384,6 +374,11 @@ function confirmScan(){
 
         const catalogue =
             normaliseCatalogue(value);
+        if(!catalogue){
+            alert("Invalid catalogue number. Enter 7 digits (1234567 or 123/4567). Extra leading zeros can be corrected, but other barcodes cannot be recognised.");
+            input.focus();
+            return false;
+        }
 
         if(
             !stockData[currentLocation][catalogue]
