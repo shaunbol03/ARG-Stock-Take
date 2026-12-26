@@ -261,6 +261,7 @@ onclick="newLocation()">
 <section id="reviewView" style="display:none">
 <div id="reviewProgress" class="stats" aria-live="polite"></div>
 <div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
+<button class="secondary" type="button" onclick="addMissingShort()">Add missing item (short)</button>
 <div class="results"><div id="reviewBody"></div><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
 <div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">Previous</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">Next</button></div>
 <button class="secondary" type="button" onclick="closeReview()">Return to scanning</button>
@@ -591,7 +592,34 @@ function renderReview(){
  document.getElementById("nextReview").disabled=reviewIndex>=locs.length-1;
  if(loc)localStorage.setItem("stockReviewLocation",loc);
 }
+function addMissingShort(){
+ const loc=orderedLocations()[reviewIndex];
+ if(!loc){alert("No location selected for review.");return;}
+ const raw=prompt("Enter the missing item's catalogue number");
+ if(raw===null)return;
+ const cat=normaliseCatalogue(raw);
+ if(!cat){alert("Invalid catalogue number. Enter 7 digits or a catalogue number with extra leading zeros.");return;}
+ if(Object.prototype.hasOwnProperty.call(stockData[loc],cat)){
+  alert("This catalogue number is already in the location. Use its Short button instead.");return;
+ }
+ const quantity=prompt("Expected quantity on the printed count sheet", "1");
+ if(quantity===null)return;
+ if(!/^[0-9]+$/.test(quantity.trim())||!Number.isSafeInteger(Number(quantity))||Number(quantity)<1){
+  alert("Enter a valid expected quantity of at least 1.");return;
+ }
+ const expected=Number(quantity);
+ stockData[loc][cat]=0;
+ if(!reviewStatus[loc]||typeof reviewStatus[loc]!=="object")reviewStatus[loc]={};
+ reviewStatus[loc][cat]={status:"short",expected,difference:expected};
+ saveData();saveReview();updateTable();renderReview();
+}
 function markItem(loc,cat,status){
+ if(status==="checked" && reviewStatus[loc]?.[cat]?.status==="checked"){
+  delete reviewStatus[loc][cat];
+  saveReview();
+  renderReview();
+  return;
+ }
  const scanned=Number(stockData[loc]?.[cat]);if(!Number.isSafeInteger(scanned))return;
  let expected=scanned,difference=0;
  if(status!=="checked"){
