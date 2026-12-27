@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Stock Count</title>
@@ -157,6 +156,9 @@ button {font-family:inherit;font-weight:700;}
 .review-choices button[aria-pressed="true"]{background:#2F8F3A;color:white;border-color:#2F8F3A;}
 .review-detail{margin:9px 0;color:#333;}
 .review-item .action-btn{margin-top:8px;}
+.location-choice{position:relative;display:flex;align-items:center;justify-content:center;min-height:72px;padding:16px 112px 16px 16px;box-sizing:border-box;}
+.location-choice .location-name{font-size:28px;font-weight:700;position:absolute;left:50%;transform:translateX(-50%);}
+.location-choice .location-quantity{position:absolute;right:16px;font-size:14px;font-weight:500;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -243,7 +245,8 @@ onclick="newLocation()">
     class="secondary"
     onclick="newLocation()">
     Next location
-</button>
+  </button>
+  <button class="secondary" type="button" onclick="openScannedLocations()">Scanned locations</button>
 
 <button
     class="finish"
@@ -258,6 +261,11 @@ onclick="newLocation()">
 </button>
 
 </div>
+<section id="locationsView" style="display:none">
+  <h2>Scanned locations</h2>
+  <div id="scannedLocationsList" class="results"></div>
+  <button class="secondary" type="button" onclick="closeScannedLocations()">Return to scanning</button>
+</section>
 <section id="reviewView" style="display:none">
 <div id="reviewProgress" class="stats" aria-live="polite"></div>
 <div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
@@ -545,6 +553,38 @@ function submitManualEntry(){
     document.getElementById("scanInput").value=value;
     if(confirmScan())closeManualEntry();
 }
+function openScannedLocations(){
+ document.getElementById("scanView").style.display="none";
+ document.getElementById("locationsView").style.display="block";
+ const list=document.getElementById("scannedLocationsList");list.replaceChildren();
+ const locations=orderedLocations();
+ if(!locations.length){list.textContent="No locations scanned yet.";return;}
+ for(const loc of locations){
+  const button=document.createElement("button");button.type="button";
+  button.className="secondary location-choice";
+  const units=Object.values(stockData[loc]||{}).reduce((sum,qty)=>sum+(Number(qty)||0),0);
+  const name=document.createElement("span");name.className="location-name";name.textContent=loc;
+  const count=document.createElement("span");count.className="location-quantity";count.textContent=`${units} ${units===1?"item":"items"}`;
+  button.append(name,count);
+  button.onclick=()=>selectScannedLocation(loc);list.append(button);
+ }
+}
+function closeScannedLocations(){
+ document.getElementById("locationsView").style.display="none";
+ document.getElementById("scanView").style.display="block";
+ document.getElementById("scanInput").focus();
+}
+function selectScannedLocation(loc){
+ if(!Object.prototype.hasOwnProperty.call(stockData,loc))return;
+ clearTimeout(autoScanTimer);
+ currentLocation=loc;mode="item";
+ document.getElementById("location").textContent=loc;
+ document.getElementById("modeButton").textContent="Scan item";
+ const input=document.getElementById("scanInput");input.value="";
+ input.placeholder="Scan Catalogue Number";
+ if(document.getElementById("manualPanel").style.display!=="none")closeManualEntry();
+ saveData();updateTable();closeScannedLocations();
+}
 function orderedLocations(){return Object.keys(stockData).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));}
 function orderedItems(loc){return Object.keys(stockData[loc]||{}).sort((a,b)=>{
  const x=a.replace(/\D/g,""),y=b.replace(/\D/g,"");return x.length-y.length||x.localeCompare(y)||a.localeCompare(b);
@@ -593,32 +633,20 @@ function renderReview(){
  if(loc)localStorage.setItem("stockReviewLocation",loc);
 }
 function addMissingShort(){
- const loc=orderedLocations()[reviewIndex];
- if(!loc){alert("No location selected for review.");return;}
- const raw=prompt("Enter the missing item's catalogue number");
- if(raw===null)return;
- const cat=normaliseCatalogue(raw);
- if(!cat){alert("Invalid catalogue number. Enter 7 digits or a catalogue number with extra leading zeros.");return;}
- if(Object.prototype.hasOwnProperty.call(stockData[loc],cat)){
-  alert("This catalogue number is already in the location. Use its Short button instead.");return;
- }
- const quantity=prompt("Expected quantity on the printed count sheet", "1");
- if(quantity===null)return;
- if(!/^[0-9]+$/.test(quantity.trim())||!Number.isSafeInteger(Number(quantity))||Number(quantity)<1){
-  alert("Enter a valid expected quantity of at least 1.");return;
- }
- const expected=Number(quantity);
- stockData[loc][cat]=0;
+ const loc=orderedLocations()[reviewIndex];if(!loc)return;
+ const raw=prompt("Missing catalogue number");if(raw===null)return;
+ const cat=normaliseCatalogue(raw);if(!cat){alert("Invalid catalogue number");return;}
+ if(Object.prototype.hasOwnProperty.call(stockData[loc],cat)){alert("Item already exists in this location");return;}
+ const rawQty=prompt("Expected quantity", "1");if(rawQty===null)return;
+ if(!/^[0-9]+$/.test(rawQty.trim())||!Number.isSafeInteger(Number(rawQty))||Number(rawQty)<1){alert("Enter a positive whole number");return;}
+ const expected=Number(rawQty);stockData[loc][cat]=0;
  if(!reviewStatus[loc]||typeof reviewStatus[loc]!=="object")reviewStatus[loc]={};
  reviewStatus[loc][cat]={status:"short",expected,difference:expected};
  saveData();saveReview();updateTable();renderReview();
 }
 function markItem(loc,cat,status){
  if(status==="checked" && reviewStatus[loc]?.[cat]?.status==="checked"){
-  delete reviewStatus[loc][cat];
-  saveReview();
-  renderReview();
-  return;
+  delete reviewStatus[loc][cat];saveReview();renderReview();return;
  }
  const scanned=Number(stockData[loc]?.[cat]);if(!Number.isSafeInteger(scanned))return;
  let expected=scanned,difference=0;
