@@ -536,8 +536,13 @@ function openManualEntry(){
     document.getElementById("manualPanel").style.display="block";
     document.getElementById("manualButton").style.display="none";
     document.getElementById("scanInput").blur();
-    // The separate input has a normal keyboard mode; tapping it opens the keyboard on iOS.
-    document.getElementById("manualInput").focus();
+    // Select the keyboard hint before focusing, so mobile devices show the appropriate keypad.
+    const manual=document.getElementById("manualInput");
+    const isLocation=mode==="location";
+    manual.setAttribute("inputmode",isLocation?"text":"numeric");
+    manual.setAttribute("aria-label",isLocation?"Manual location entry":"Manual catalogue number entry");
+    manual.placeholder=isLocation?"Enter location (e.g. 95AA)":"Enter catalogue number";
+    manual.focus();
 }
 function closeManualEntry(){
     const manual=document.getElementById("manualInput");
