@@ -159,6 +159,9 @@ button {font-family:inherit;font-weight:700;}
 .location-choice{position:relative;display:flex;align-items:center;justify-content:center;min-height:72px;padding:16px 112px 16px 16px;box-sizing:border-box;}
 .location-choice .location-name{font-size:28px;font-weight:700;position:absolute;left:50%;transform:translateX(-50%);}
 .location-choice .location-quantity{position:absolute;right:16px;font-size:14px;font-weight:500;white-space:nowrap;}
+.review-alert{background:#fff;color:#d71920;border-color:#d71920;}
+.review-alert:hover{background:#fff4f4;color:#d71920;}
+.review-alert .location-name,.review-alert .location-quantity{color:#d71920;}
 </style>
 </head>
 <body>
@@ -266,12 +269,18 @@ onclick="newLocation()">
   <div id="scannedLocationsList" class="results"></div>
   <button class="secondary" type="button" onclick="closeScannedLocations()">Return to scanning</button>
 </section>
+<section id="reviewLocationsView" style="display:none">
+<h2>Review Count Locations</h2>
+<div id="reviewLocationsList" class="results"></div>
+<button class="secondary" type="button" onclick="closeReviewLocations()">Return to review</button>
+</section>
 <section id="reviewView" style="display:none">
 <div id="reviewProgress" class="stats" aria-live="polite"></div>
 <div class="info"><div id="reviewPosition"></div><span class="location" id="reviewLocation"></span><div id="reviewStatus"></div></div>
 <button class="secondary" type="button" onclick="addMissingShort()">Add missing item (short)</button>
 <div class="results"><div id="reviewBody"></div><div class="stats">Total units: <span id="reviewTotal">0</span></div></div>
 <div style="display:flex;gap:8px"><button class="secondary" id="previousReview" type="button" onclick="moveReview(-1)">Previous</button><button class="secondary" id="nextReview" type="button" onclick="moveReview(1)">Next</button></div>
+<button class="finish" type="button" onclick="openReviewLocations()">Review count locations</button>
 <button class="secondary" type="button" onclick="closeReview()">Return to scanning</button>
 </section>
 </div>
@@ -635,6 +644,8 @@ function renderReview(){
  document.getElementById("reviewTotal").textContent=total;
  document.getElementById("previousReview").disabled=reviewIndex===0;
  document.getElementById("nextReview").disabled=reviewIndex>=locs.length-1;
+
+
  if(loc)localStorage.setItem("stockReviewLocation",loc);
 }
 function addMissingShort(){
@@ -666,6 +677,31 @@ function markItem(loc,cat,status){
  }
  if(!reviewStatus[loc]||typeof reviewStatus[loc]!=="object")reviewStatus[loc]={};
  reviewStatus[loc][cat]={status,expected,difference};saveReview();renderReview();
+}
+function openReviewLocations(){
+ document.getElementById("reviewView").style.display="none";
+ document.getElementById("reviewLocationsView").style.display="block";
+ const list=document.getElementById("reviewLocationsList");list.replaceChildren();
+ const locs=orderedLocations();
+ if(!locs.length){list.textContent="No locations to review yet.";return;}
+ for(const loc of locs){
+  const cats=orderedItems(loc);
+  const reviewed=cats.filter(cat=>["checked","short","over"].includes(reviewStatus[loc]?.[cat]?.status)).length;
+  const shorts=cats.filter(cat=>reviewStatus[loc]?.[cat]?.status==="short").length;
+  const overs=cats.filter(cat=>reviewStatus[loc]?.[cat]?.status==="over").length;
+  const hasDiscrepancy=shorts+overs>0;
+  const button=document.createElement("button");button.type="button";
+  button.className="secondary location-choice"+(hasDiscrepancy?" review-alert":"");
+  const name=document.createElement("span");name.className="location-name";name.textContent=loc;
+  const count=document.createElement("span");count.className="location-quantity";count.textContent=hasDiscrepancy?[shorts?`${shorts} short${shorts===1?"":"s"}`:"",overs?`${overs} over`:""].filter(Boolean).join(" | "):`${reviewed} of ${cats.length} reviewed`;
+  button.append(name,count);
+  button.onclick=()=>{reviewIndex=orderedLocations().indexOf(loc);closeReviewLocations();renderReview();};
+  list.append(button);
+ }
+}
+function closeReviewLocations(){
+ document.getElementById("reviewLocationsView").style.display="none";
+ document.getElementById("reviewView").style.display="block";
 }
 function moveReview(d){reviewIndex=Math.max(0,Math.min(orderedLocations().length-1,reviewIndex+d));renderReview();}
 function clearAllData(){
